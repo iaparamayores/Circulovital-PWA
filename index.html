@@ -3132,7 +3132,7 @@ function cerrarEmergenciaCV() {
     if (typeof cargarDatosCuidador === 'function') cargarDatosCuidador();
 }
 
-// Escuchar mensajes del Service Worker
+// Escuchar mensajes del Service Worker (app abierta)
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', event => {
         if (event.data && event.data.tipo === 'cv-sos') {
@@ -3140,6 +3140,14 @@ if ('serviceWorker' in navigator) {
         }
     });
 }
+
+// Detectar si la app se abrió con ?sos=1 en la URL (app cerrada)
+window.addEventListener('load', () => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('sos') === '1') {
+        setTimeout(() => mostrarPantallaEmergenciaCV(params.get('lat'), params.get('lon')), 1500);
+    }
+});
 </script>
 </body>
 </html>
