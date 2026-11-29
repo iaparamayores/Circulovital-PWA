@@ -3098,8 +3098,12 @@ window.addEventListener('DOMContentLoaded', function() {
 
 setTimeout(() => { if (typeof verificarEstadoPush === 'function') { verificarEstadoPush(); } }, 2000);
 // ============================================
-// PANTALLA DE EMERGENCIA (Cuidador)
+// PANTALLA DE EMERGENCIA CON SIRENA BAILARINA
 // ============================================
+let sirenaInterval = null;
+let audioCtxSirena = null;
+let oscSirena = null;
+
 function mostrarPantallaEmergenciaCV(lat, lon) {
     localStorage.setItem('cv_rol', 'cuidador');
     const vistaAdulto = document.getElementById('vistaAdulto');
@@ -3112,23 +3116,82 @@ function mostrarPantallaEmergenciaCV(lat, lon) {
     if (!pantalla) {
         pantalla = document.createElement('div');
         pantalla.id = 'pantalla-emergencia-cv';
-        pantalla.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#dc2626;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;text-align:center;color:white;';
+        pantalla.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;text-align:center;color:white;transition:background 0.3s;';
         document.body.appendChild(pantalla);
     }
 
+    // Fondo negro inicial
+    pantalla.style.background = '#000000';
+
     const btnMapa = (lat && lon)
-        ? `<a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank" style="display:block;width:90%;padding:1.2rem;background:white;color:#dc2626;border-radius:1rem;font-size:1.3rem;font-weight:800;text-decoration:none;margin-top:1rem;">🗺️ Ver ubicación</a>`
+        ? `<a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank" style="display:block;width:90%;padding:1.2rem;background:#059669;color:white;border-radius:1rem;font-size:1.3rem;font-weight:800;text-decoration:none;margin-top:1rem;">🗺️ Ver ubicación</a>`
         : `<p style="font-size:0.9rem;opacity:0.8;margin-top:1rem;">(Sin ubicación registrada)</p>`;
 
     pantalla.innerHTML = `
-        <div style="font-size:4rem;">🚨</div>
-        <h2 style="font-size:1.8rem;margin:1rem 0 0.5rem;">¡EMERGENCIA!</h2>
-        <p style="font-size:1.2rem;margin-bottom:2rem;"><strong>${nombre}</strong> presionó el botón SOS</p>
+        <div id="sirena-icono" style="font-size:6rem;animation:parpadeo 0.5s infinite;">🚨</div>
+        <h2 style="font-size:2rem;margin:1rem 0 0.5rem;font-weight:900;animation:parpadeo 0.5s infinite;">¡EMERGENCIA!</h2>
+        <p style="font-size:1.3rem;margin-bottom:2rem;"><strong>${nombre}</strong> presionó el botón SOS</p>
         <a id="btn-llamar-emergencia" href="#" style="display:block;width:90%;padding:1.2rem;background:#059669;color:white;border-radius:1rem;font-size:1.4rem;font-weight:800;text-decoration:none;">📞 Llamar ahora</a>
         ${btnMapa}
         <button onclick="cerrarEmergenciaCV()" style="margin-top:2rem;background:none;border:2px solid white;color:white;padding:0.8rem 2rem;border-radius:1rem;font-size:1rem;cursor:pointer;">Volver al panel</button>
     `;
 
+    // Agregar animación CSS dinámicamente
+    if (!document.getElementById('estilo-emergencia')) {
+        const style = document.createElement('style');
+        style.id = 'estilo-emergencia';
+        style.textContent = `
+            @keyframes parpadeo {
+                0%, 100% { opacity: 1; transform: scale(1); }
+                50% { opacity: 0.3; transform: scale(1.1); }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // Vibración fuerte y continua
+    if (navigator.vibrate) {
+        navigator.vibrate([1000, 500, 1000, 500, 1000, 500, 1000]);
+    }
+
+    // SONIDO DE SIRENA (Web Audio API)
+    try {
+        if (!audioCtxSirena) {
+            audioCtxSirena = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        
+        oscSirena = audioCtxSirena.createOscillator();
+        const gainNode = audioCtxSirena.createGain();
+        
+        oscSirena.connect(gainNode);
+        gainNode.connect(audioCtxSirena.destination);
+        
+        oscSirena.type = 'square';
+        gainNode.gain.value = 0.3;
+        
+        // Frecuencia que sube y baja (efecto sirena)
+        let frecuencia = 400;
+        let subiendo = true;
+        
+        oscSirena.start();
+        
+        // Cambiar frecuencia cada 0.3 segundos
+        sirenaInterval = setInterval(() => {
+            if (subiendo) {
+                frecuencia += 100;
+                if (frecuencia >= 900) subiendo = false;
+            } else {
+                frecuencia -= 100;
+                if (frecuencia <= 400) subiendo = true;
+            }
+            oscSirena.frequency.setValueAtTime(frecuencia, audioCtxSirena.currentTime);
+        }, 300);
+        
+    } catch(e) {
+        console.log('Error al iniciar sirena:', e);
+    }
+
+    // Buscar teléfono del adulto
     const adultoId = localStorage.getItem('cv_adulto_vinculado');
     if (adultoId && typeof supaCV !== 'undefined') {
         supaCV.from('config_circulo').select('telefono_familiar, telefono_emergencia').eq('user_id', adultoId).limit(1).then(({ data }) => {
@@ -3138,11 +3201,26 @@ function mostrarPantallaEmergenciaCV(lat, lon) {
             else if (btn) btn.onclick = (e) => { e.preventDefault(); alert('⚠️ El adulto no cargó teléfono en su Ficha Médica'); };
         });
     }
-
-    if (navigator.vibrate) navigator.vibrate([1000, 500, 1000, 500, 1000]);
 }
 
 function cerrarEmergenciaCV() {
+    // Detener sirena
+    if (sirenaInterval) {
+        clearInterval(sirenaInterval);
+        sirenaInterval = null;
+    }
+    if (oscSirena) {
+        try { oscSirena.stop(); } catch(e) {}
+        oscSirena = null;
+    }
+    if (audioCtxSirena) {
+        try { audioCtxSirena.close(); } catch(e) {}
+        audioCtxSirena = null;
+    }
+    
+    // Detener vibración
+    if (navigator.vibrate) navigator.vibrate(0);
+    
     const p = document.getElementById('pantalla-emergencia-cv');
     if (p) p.remove();
     const dash = document.getElementById('dashboardCuidador');
