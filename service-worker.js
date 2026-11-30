@@ -95,15 +95,16 @@ self.addEventListener('push', function(event) {
     }
 
     await self.registration.showNotification(data.title || '🚨 Círculo Vital', {
-      body: data.body || 'Tienes una nueva alerta',
-      icon: `${BASE_PATH}/icon-192.png`,
-      badge: `${BASE_PATH}/icon-192.png`,
-      tag: tipo === 'sos' ? 'cv-sos' : 'cv-alerta',
-      renotify: true,
-      requireInteraction: true,
-      vibrate: vibrate,
-      data: { url: url, tipo: tipo, lat: data.data ? data.data.lat : null, lon: data.data ? data.data.lon : null }
-    });
+  body: data.body || 'Tienes una nueva alerta',
+  icon: `${BASE_PATH}/icon-192.png`,
+  badge: `${BASE_PATH}/icon-192.png`,
+  tag: tipo === 'sos' ? 'cv-sos-urgente' : 'cv-alerta',
+  renotify: true,
+  requireInteraction: true,
+  vibrate: tipo === 'sos' ? [2000, 500, 2000, 500, 2000, 500, 2000] : [500, 200, 500],
+  silent: false,
+  data: { url: url, tipo: tipo, lat: data.data ? data.data.lat : null, lon: data.data ? data.data.lon : null }
+});
   })());
 });
 
