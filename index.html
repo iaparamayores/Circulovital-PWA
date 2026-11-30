@@ -2034,40 +2034,54 @@ function cancelarPresionSOS() {
 async function ejecutarSOS() {
     console.log('[SOS] Iniciando alerta...');
     
-    // 1. FEEDBACK INMEDIATO (No usa red, es instantáneo)
+    // 1. FEEDBACK INMEDIATO
     sonidoChicharra(obtenerAudio()); 
     decir("SOS activado, ayuda en camino");
     notificar('🆘 SOS', 'Se activó la alerta de emergencia');
-    mostrarToast('🚨 ¡Alerta SOS enviada! Procesando...');
+    mostrarToast('🚨 ¡Alerta SOS enviada! Obteniendo ubicación...');
 
-    // 2. DISPARAR PUSH (Fire-and-forget, con catch para que no rompa nada si falla)
+    // 2. OBTENER UBICACIÓN GPS (Clave para que aparezca el mapa)
+    let lat = null, lon = null;
+    if (navigator.geolocation) {
+        try {
+            const pos = await new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, { 
+                    enableHighAccuracy: true, 
+                    timeout: 5000 
+                });
+            });
+            lat = pos.coords.latitude;
+            lon = pos.coords.longitude;
+            console.log('[SOS] Ubicación obtenida:', lat, lon);
+        } catch (e) {
+            console.log('[SOS] No se pudo obtener ubicación:', e);
+        }
+    }
+
+    // 3. DISPARAR PUSH (Ahora con lat y lon)
     if (typeof enviarAlertaPush === 'function') {
         console.log('[SOS] Despachando Push...');
-        enviarAlertaPush('sos', '🚨 ¡ALERTA SOS! Tu familiar necesita ayuda inmediata.').catch(e => console.error('Push falló:', e));
+        enviarAlertaPush('sos', '🚨 ¡ALERTA SOS! Tu familiar necesita ayuda inmediata.', lat, lon);
     }
 
-    // 3. DISPARAR EMAIL (Fire-and-forget)
+    // 4. DISPARAR EMAIL
     if (datosFicha && datosFicha.email) {
-        console.log('[SOS] Despachando Email a:', datosFicha.email);
-        if (typeof enviarAlertaFamiliar === 'function') {
-            enviarAlertaFamiliar([{nombre:'🆘 BOTÓN SOS PRESIONADO', hora:'--'}], true).catch(e => console.error('Email falló:', e));
-        }
-    } else {
-        console.log('[SOS] ⚠️ No hay email cargado en Ficha Médica');
+        console.log('[SOS] Despachando Email...');
+        enviarAlertaFamiliar([{nombre:'🆘 BOTÓN SOS PRESIONADO', hora:'--'}], true);
     }
 
-    // 4. LA CLAVE: Esperar 800ms para que el navegador envíe las redes ANTES de abrir WhatsApp
-    
+    // 5. WHATSAPP (Con enlace al mapa si hay ubicación)
     setTimeout(() => {
         console.log('[SOS] Abriendo WhatsApp...');
         if (datosFicha && datosFicha.familiar) { 
-            const m = encodeURIComponent(`¡ALERTA SOS! Se presionó el botón de emergencia en Círculo Vital. Necesito ayuda urgente.`); 
+            let msg = `¡ALERTA SOS! Se presionó el botón de emergencia en Círculo Vital.`;
+            if (lat && lon) {
+                msg += ` 📍 Mi ubicación exacta: https://www.google.com/maps?q=${lat},${lon}`;
+            }
+            const m = encodeURIComponent(msg); 
             window.open(`https://wa.me/${datosFicha.familiar}?text=${m}`, '_blank'); 
-        } else { 
-            mostrarToast("⚠️ Cargá un contacto en Ficha Médica"); 
-            abrirPantalla('pantalla-ficha'); 
         }
-    }, 800); // <-- 800 milisegundos de ventaja para la red
+    }, 800);
 }
 
 
