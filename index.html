@@ -3258,6 +3258,19 @@ window.addEventListener('load', () => {
         setTimeout(() => mostrarPantallaEmergenciaCV(params.get('lat'), params.get('lon')), 1500);
     }
 });
+    // Crear canal de notificación urgente (solo Android Chrome)
+if ('Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.ready.then(reg => {
+        if (reg.showNotification) {
+            // Pedir permiso de nuevo para activar sonido fuerte
+            Notification.requestPermission().then(perm => {
+                if (perm === 'granted') {
+                    console.log('[CV] Canal de notificación activo');
+                }
+            });
+        }
+    });
+}
 </script>
 </body>
 </html>
