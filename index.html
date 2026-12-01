@@ -1201,6 +1201,16 @@ function registrarAnimo(emoji, texto){
   if(m) m.classList.remove('show');
   mostrarToast(`${emoji} ¡Gracias por contar!`);
   if(datosFicha.email) enviarAnimoFamiliar(emoji, texto);
+  // ⬇️ NUEVO: subir el ánimo a la nube para el resumen diario
+  subirAnimoNube(emoji, texto);
+}
+
+function subirAnimoNube(emoji, texto){
+  try {
+    const uid = localStorage.getItem('cv_user_id') || localStorage.getItem('cv_adulto_id') || localStorage.getItem('adulto_id');
+    if(!uid || typeof supaCV === 'undefined') return;
+    supaCV.from('animos_diarios').insert({ user_id: uid, fecha: hoyStr(), emoji: emoji, texto: texto }).then(()=>{});
+  } catch(e){}
 }
 function enviarAnimoFamiliar(emoji, texto){
   const nombre = datosFicha.nombre || 'El usuario';
