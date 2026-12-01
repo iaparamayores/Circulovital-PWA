@@ -1872,6 +1872,17 @@ function confirmarCheckin(){
   if(card) card.style.display='none';
   mostrarToast('💚 ¡Gracias por avisar!');
   decir('Gracias por avisar que estás bien');
+  // ⬇️ NUEVO: subir el check-in a la nube
+  subirCheckinNube();
+}
+
+function subirCheckinNube(){
+  try {
+    const uid = localStorage.getItem('cv_user_id') || localStorage.getItem('cv_adulto_id') || localStorage.getItem('adulto_id');
+    if(!uid || typeof supaCV === 'undefined') return;
+    const horaAhora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    supaCV.from('checkins_diarios').insert({ user_id: uid, fecha: hoyStr(), hora: horaAhora }).then(()=>{});
+  } catch(e){}
 }
 function controlarFestejos(){
   if(obtenerD('circulo_avisos_cumple','1')!=='1'){ var c0=document.getElementById('card-festejo'); if(c0) c0.style.display='none'; return; }
