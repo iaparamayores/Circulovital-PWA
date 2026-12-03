@@ -2181,10 +2181,19 @@ async function activarPushUsuario() {
             return a;
         }
 
-        const sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(keys[0].public_raw)
-        });
+        // 1. Verificar si ya hay suscripción activa
+let subscription = await reg.pushManager.getSubscription();
+
+if (subscription) {
+    console.log('✅ Ya hay suscripción activa, no es necesario crear otra');
+    return; // ⭐ CLAVE: Salir sin hacer nada
+}
+
+// 2. Solo si no hay suscripción, crear una nueva
+subscription = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(keys[0].public_raw)
+});
 
         const ep = sub.endpoint;
         const p256 = sub.getKey('p256dh') ? btoa(String.fromCharCode.apply(null, new Uint8Array(sub.getKey('p256dh')))) : null;
